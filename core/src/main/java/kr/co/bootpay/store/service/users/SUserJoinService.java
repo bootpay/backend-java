@@ -64,7 +64,7 @@ public class SUserJoinService {
      * @param bootpay BootpayStoreObject 인스턴스
      * @param path 체크 유형 (id-exist, email-exist, phone-exist, uid-exist, group-business-number-exist)
      * @param pk 체크할 값
-     * @return BootpayStoreResponse { exists: boolean }
+     * @return BootpayStoreResponse { exist: boolean }
      */
     static public BootpayStoreResponse checkExist(BootpayStoreObject bootpay, String path, String pk) throws Exception {
         HttpGet get = checkExistRequest(bootpay, path, pk);

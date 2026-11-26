@@ -18,6 +18,7 @@ public class SProduct {
 
     public String name; // 상품명
     public String description; // 요약 설명
+    public String desc; // 상품 상세 — 커머스 API 가 읽는 키
     public List<String> images; // 이미지 리스트
     public int type; // 상품 유형
     public int taxType; // 과세 유형

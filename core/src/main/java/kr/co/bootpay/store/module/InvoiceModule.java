@@ -82,7 +82,7 @@ public class InvoiceModule {
      * 청구서 발송.
      *
      * @param invoiceId 청구서 id
-     * @param sendTypes 발송 수단 (1: SMS, 2: Email 등)
+     * @param sendTypes 발송 수단 (1 알림톡 · 2 문자 · 3 이메일 — {@link kr.co.bootpay.store.model.pojo.SInvoice} 상수)
      * @return 발송 결과
      * @throws Exception 통신 실패 또는 인증 정보 누락
      */
@@ -94,7 +94,7 @@ public class InvoiceModule {
      * 청구서 발송.
      *
      * @param invoiceId      청구서 id
-     * @param sendTypes      발송 수단 (1: SMS, 2: Email 등)
+     * @param sendTypes      발송 수단 (1 알림톡 · 2 문자 · 3 이메일 — {@link kr.co.bootpay.store.model.pojo.SInvoice} 상수)
      * @param idempotencyKey 미지정 시 자동 생성 (Idempotency-Key 헤더)
      * @return 발송 결과
      * @throws Exception 통신 실패 또는 인증 정보 누락

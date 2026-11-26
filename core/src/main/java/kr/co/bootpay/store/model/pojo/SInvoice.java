@@ -5,9 +5,12 @@ import java.util.Map;
 
 public class SInvoice {
 
-    public static int SEND_TYPE_SMS = 1;
-    public static int SEND_TYPE_KAKAO = 2;
+    // 서버 기준 1 알림톡 · 2 문자 · 3 이메일
+    public static int SEND_TYPE_KAKAO = 1;
+    public static int SEND_TYPE_SMS = 2;
     public static int SEND_TYPE_EMAIL = 3;
+    /** @deprecated 청구서 발송에 4 는 쓰이지 않는다(서버가 무시한다) */
+    @Deprecated
     public static int SEND_TYPE_PUSH = 4;
 
 

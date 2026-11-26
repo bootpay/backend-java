@@ -161,6 +161,25 @@ class PgWireFormatTest {
         assertThrows(Exception.class, () -> bootpay.requestCashReceiptByBootpay(null));
     }
 
+    @Test
+    @DisplayName("getBillingKey - method 를 넣으면 전송하고, 비우면 보내지 않는다")
+    void testGetBillingKeyMethod() throws Exception {
+        kr.co.bootpay.pg.model.request.Subscribe subscribe = new kr.co.bootpay.pg.model.request.Subscribe();
+        subscribe.pg = "nicepay";
+        subscribe.orderName = "정기결제";
+        subscribe.subscriptionId = "sub_1";
+        subscribe.method = "카드자동(REST)";
+        bootpay.getBillingKey(subscribe);
+
+        assertEquals("POST", lastMethod);
+        assertEquals("/v2/request/subscribe", lastPath);
+        assertTrue(lastBody.contains("\"method\":\"카드자동(REST)\""), lastBody);
+
+        subscribe.method = null;
+        bootpay.getBillingKey(subscribe);
+        assertFalse(lastBody.contains("\"method\""), lastBody);
+    }
+
     private static CashReceipt cashReceiptWithoutPg() {
         CashReceipt cashReceipt = new CashReceipt();
         cashReceipt.orderName = "테스트 별건 현금영수증";

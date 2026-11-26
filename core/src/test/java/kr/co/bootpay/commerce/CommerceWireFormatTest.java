@@ -503,6 +503,20 @@ class CommerceWireFormatTest {
     }
 
     @Test
+    @DisplayName("product.update - desc 는 desc 키로 보낸다")
+    void testProductUpdateSendsDesc() throws Exception {
+        SProduct product = new SProduct();
+        product.productId = "PRD1";
+        product.name = "수정상품";
+        product.desc = "상세";
+        product.statusSale = false;
+        store.product.update(product);
+
+        assertTrue(lastBody.contains("\"desc\":\"상세\""), lastBody);
+        assertTrue(lastBody.contains("\"status_sale\":false"), lastBody);
+    }
+
+    @Test
     @DisplayName("product.delete - DELETE /v1/products/{id}, user role + Idempotency-Key")
     void testProductDeleteUserRole() throws Exception {
         store.product.delete("PRD1");

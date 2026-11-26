@@ -5,6 +5,7 @@ import java.util.Map;
 
 public class Subscribe {
     public String pg; // PG사의 Alias ex) danal, kcp, inicis 등
+    public String method; // 결제수단. REST 빌링키 발급은 "카드자동(REST)"
     public String orderName;
     public String subscriptionId; // 개발사에서 관리하는 고유 주문 번호
 
@@ -30,7 +31,7 @@ public class Subscribe {
     public String bankAccount; // 계좌 번호를 입력합니다.
     public String identityNo; // 계좌주의 생년월일 6자리 또는 사업자번호 10자리를 입력합니다.
 
-    public String cashReceiptType = "소득공제"; // 현금영수증 발행 유형을 입력합니다.
+    public String cashReceiptType; // 현금영수증 발행 유형(소득공제 · 지출증빙). 넣으면 이 빌링키로 결제할 때마다 현금영수증이 발행된다
     public String cashReceiptIdentityNo; // 현금영수증 발행을 위한 인증번호 값 입니다. 소득공제일 경우 휴대폰번호, 지출증빙 일 경우 지출증빙 값을 입력합니다.
     public String phone; // 출금 동의 수신할 전화번호를 입력합니다.
 }
