@@ -25,8 +25,12 @@ public class Subscribe {
 
     //     계좌 자동 결제
 
-    public String username; // 계좌주 이름을 입력합니다.
-    public String authType = "ARS"; //출금동의 방식을 입력합니다. ARS 또는 간편인증
+    public String username; // 계좌주 이름 (예전 이름. identityName 이 비어 있으면 이 값을 보낸다)
+    public String identityName; // 예금주 실명 (개인명 또는 회사명)
+    public String identityType; // 실명 구분 personal(개인) | corporate(법인). 비우면 실명번호 자릿수로 정한다 (10자리면 법인)
+    public String authType; // 출금동의 방식. 비우면 PG 에 맞게 정해진다 (효성 간편서면동의, 그 외 ARS)
+    public String transferType; // 출금 방식 realtime(실시간이체) | batch(배치). 효성만 쓰고, 비우면 실시간
+    public String automaticTransferUserId; // PG 회원 ID (발급되면 빌링키가 된다). 비우면 부트페이가 만들고, 이미 쓰는 ID 면 거절된다
     public String bankName; // 계좌 은행명을 입력합니다.
     public String bankAccount; // 계좌 번호를 입력합니다.
     public String identityNo; // 계좌주의 생년월일 6자리 또는 사업자번호 10자리를 입력합니다.

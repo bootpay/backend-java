@@ -104,8 +104,11 @@ public class BillingService {
         if (subscribe.pg == null || subscribe.pg.isEmpty()) throw new Exception("결제하고자 하는 pg alias를 입력해주세요.");
         if (subscribe.bankName == null || subscribe.bankName.isEmpty()) throw new Exception("계좌 은행명을 입력해주세요.");
         if (subscribe.bankAccount == null || subscribe.bankAccount.isEmpty()) throw new Exception("계좌 번호를 입력해주세요.");
-        if (subscribe.username == null || subscribe.username.isEmpty()) throw new Exception("계좌주 이름을 입력해주세요.");
+        if ((subscribe.identityName == null || subscribe.identityName.isEmpty())
+                && (subscribe.username == null || subscribe.username.isEmpty())) throw new Exception("계좌주 이름을 입력해주세요.");
         if (subscribe.identityNo == null || subscribe.identityNo.isEmpty()) throw new Exception("계좌주의 생년월일 6자리 또는 사업자번호 10자리를 입력해주세요.");
+
+        if (subscribe.identityName == null || subscribe.identityName.isEmpty()) subscribe.identityName = subscribe.username;
 
         return bootpay.doPost("request/subscribe/automatic-transfer", subscribe);
     }
@@ -119,5 +122,13 @@ public class BillingService {
         payload.receiptId = receiptId;
 
         return bootpay.doPost("request/subscribe/automatic-transfer/publish", payload);
+    }
+
+    // 계좌자동이체 요청건 조회 (PG 상태 동기화)
+    static public HashMap<String, Object> lookupBillingKeyTransfer(BootpayObject bootpay, String receiptId) throws Exception {
+        validateToken(bootpay);
+        if (receiptId == null || receiptId.isEmpty()) throw new Exception("receiptId 값을 입력해주세요.");
+
+        return bootpay.doGet("request/subscribe/automatic-transfer/" + receiptId);
     }
 }

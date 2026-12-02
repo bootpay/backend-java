@@ -26,4 +26,7 @@ public class SubscribePayload {
     public String reserveExecuteAt; //정기결제 예약시 결제 수행(예약) 시간
 
     public String receiptId; // 영수증 ID
+
+    public String transferDate; // 계좌자동이체(효성) 배치 빌링키의 출금일 YYYY-MM-DD (내일부터 한 달 안). 실시간 빌링키에는 보내지 않는다
+    public String transferType; // 계좌자동이체 출금 방식. 보내면 빌링키의 출금 방식(billing_data.transfer_type)과 같아야 한다
 }

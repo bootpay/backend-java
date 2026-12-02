@@ -59,6 +59,17 @@ public class BillingModule {
     }
 
     /**
+     * 계좌 자동이체 요청건 조회 (PG 상태 동기화).
+     *
+     * @param receiptId 발급 요청 시 받은 영수증 id
+     * @return 요청건 정보. 발급된 건은 billing_data.member_status 를 돌려준다
+     * @throws Exception 통신 실패 또는 인증 정보 누락
+     */
+    public BootpayResponse lookupTransfer(String receiptId) throws Exception {
+        return BootpayResponse.ofPg(BillingService.lookupBillingKeyTransfer(bootpay, receiptId));
+    }
+
+    /**
      * 빌링키 조회 (빌링키 값 기준).
      *
      * @param billingKey 빌링키

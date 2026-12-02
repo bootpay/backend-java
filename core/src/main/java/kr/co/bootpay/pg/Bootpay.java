@@ -235,6 +235,10 @@ public class Bootpay extends BootpayObject {
         return BillingService.publishBillingKeyTransfer(this, receiptId);
     }
 
+    public HashMap<String, Object> lookupBillingKeyTransfer(String receiptId) throws Exception {
+        return BillingService.lookupBillingKeyTransfer(this, receiptId);
+    }
+
     // ========================================
     // 마켓플레이스(리셀러) API — 리셀러 본인 키(client_key/secret_key)로 부른다.
     // body 로 받는 Map 은 넘긴 키만 보낸다(null 값도 그대로). 바꾸지 않을 키는 넣지 않는다.

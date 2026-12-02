@@ -198,6 +198,10 @@ class PgModuleParityTest {
         assertSameRequest("publishBillingKeyTransfer",
                 () -> bootpay.publishBillingKeyTransfer("receipt_1"),
                 () -> bootpay.billing.publishTransfer("receipt_1"));
+
+        assertSameRequest("lookupBillingKeyTransfer",
+                () -> bootpay.lookupBillingKeyTransfer("receipt_1"),
+                () -> bootpay.billing.lookupTransfer("receipt_1"));
     }
 
     @Test
