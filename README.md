@@ -29,6 +29,7 @@ java언어로 작성된 어플리케이션, 프레임워크 등에서 사용가�
    - [9-2. 현금영수증 발행 취소](#9-2-현금영수증-발행-취소)
    - [9-3. 별건 현금영수증 발행](#9-3-별건-현금영수증-발행)
    - [9-4. 별건 현금영수증 발행 취소](#9-4-별건-현금영수증-발행-취소)
+   - [10. 마켓플레이스(리셀러) API](#10-마켓플레이스리셀러-api)
 - [Example 프로젝트](#example-프로젝트)
 - [Documentation](#documentation)
 - [기술문의](#기술문의)
@@ -1016,6 +1017,62 @@ try {
    }
 } catch (Exception e) {
    e.printStackTrace();
+}
+```
+
+## 10. 마켓플레이스(리셀러) API
+
+리셀러가 하위 가맹점 · 프로젝트 · 결제수단 · 키 · 온보딩을 서버에서 다루는 API 입니다. **리셀러 본인 키(client_key/secret_key)** 로 만든 클라이언트에서 부릅니다 — 하위 가맹점 프로젝트의 키가 아닙니다. 상세: https://developers.bootpay.ai/api/marketplace/overview
+
+| 묶음 | 메서드 |
+|---|---|
+| 가맹점 | `createSeller` · `listSellers` · `lookupSeller` · `updateSeller` · `lookupResellerMe` · `testDestroyProvider`(개발 환경 전용) |
+| 프로젝트 | `listSellerApps` · `lookupSellerApp` · `createSellerApp` · `retrySellerAppCommerce` · `lookupCommerceWebhook` · `updateCommerceWebhook` |
+| 결제수단 | `listSellerAppPaymentMethods` · `listPgs` · `updateSellerAppPaymentLock` · `updateSellerPaymentResources` · `lookupResellerBilling` |
+| 키 | `listSellerAppKeyChains` · `createSellerAppKeyChain` · `revokeSellerAppKeyChain` · `listKeyChainScopes` · `reissueSellerAppKeys` |
+| 초대 | `memberInvite` |
+| 온보딩 | `createOnboardingSession` · `listSellerOnboardings` · `submitSellerOnboarding` · `updateSellerOnboarding` · `createSellerFileGrant` · `listAgreements` · `listOnboardingDocuments` · `downloadOnboardingDocument` |
+| 웹훅 · 알림톡 | `lookupResellerWebhook` · `updateResellerWebhook` · `linkAlimtalkChannel` |
+
+- 응답은 다른 PG 메서드처럼 `HashMap<String, Object>` 입니다. 실패하면 `error_code` · `message` 가 들어 있습니다.
+- `Map` 으로 넘기는 본문은 **넣은 키만** 보냅니다. 값이 null 인 키도 보내므로, 바꾸지 않을 키는 넣지 마세요.
+- 가맹점 생성 · 프로젝트 생성은 10초 가까이 걸릴 수 있습니다.
+
+```java
+Bootpay bootpay = Bootpay.withClientKey("리셀러 client_key", "리셀러 secret_key");
+
+Map<String, Object> resource = new HashMap<>();
+resource.put("pg", "nicepay");
+resource.put("method", "card");
+resource.put("sandbox", true);
+
+Map<String, Object> params = new HashMap<>();
+params.put("primary_key", "my-seller-1");
+params.put("company_name", "가맹점 상호");
+params.put("email", "seller@example.com");
+params.put("resources", Collections.singletonList(resource));
+
+HashMap<String, Object> seller = bootpay.createSeller(params);
+if (seller.get("error_code") != null) {
+    System.out.println(seller.get("message"));
+}
+
+// 연락처만 바꾼다 — 넣은 키만 바뀐다
+Map<String, Object> patch = new HashMap<>();
+patch.put("biz_tel", "0212345678");
+bootpay.updateSeller((String) seller.get("provider_id"), patch);
+```
+
+PG 신청서를 다시 보내도 한 번만 접수되게 하려면 `Idempotency-Key` 를 넘깁니다. 서류 원문은 바이트로 받습니다.
+
+```java
+HashMap<String, Object> item = bootpay.submitSellerOnboarding(providerId, application, "order-2026-001");
+
+HashMap<String, Object> file = bootpay.downloadOnboardingDocument(providerId, onboardingId, "business_license");
+if (file.get("data") instanceof byte[]) {   // JSON 이 오면(2xx 포함) 오류 맵이다
+    byte[] bytes = (byte[]) file.get("data");
+    String filename = (String) file.get("filename");      // license.pdf
+    String contentType = (String) file.get("content_type"); // application/pdf
 }
 ```
 

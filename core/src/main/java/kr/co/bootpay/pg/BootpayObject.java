@@ -8,11 +8,14 @@ import com.google.gson.GsonBuilder;
 import kr.co.bootpay.Version;
 import kr.co.bootpay.http.HttpDeleteWithBody;
 import org.apache.commons.io.IOUtils;
+import org.apache.http.Header;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.methods.HttpDelete;
+import org.apache.http.client.methods.HttpEntityEnclosingRequestBase;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.methods.HttpPatch;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpPut;
 import org.apache.http.client.methods.HttpRequestBase;
@@ -26,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 
 public class BootpayObject {
@@ -268,6 +272,142 @@ public class BootpayObject {
     }
 
     // ========================================
+    // 범용 요청기 (리셀러 API 에서 사용)
+    // ========================================
+
+    // 넘긴 키는 null 이어도 그대로 보낸다 (미지정 키는 호출 쪽 Map 에 넣지 않는다)
+    private static final Gson nullKeepingGson = new GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .serializeNulls()
+            .create();
+
+    /**
+     * 메서드·쿼리·본문·추가 헤더를 지정해 요청한다.
+     * GET·DELETE 는 본문을 싣지 않고, body 가 null 이면 본문 없이 보낸다.
+     * 빈 본문 응답은 {@code http_status} 만 담아 돌려준다.
+     */
+    public HashMap<String, Object> doRequest(String method, String url, Map<String, Object> query,
+                                             Object body, Map<String, String> headers) throws Exception {
+        requireAuthentication();
+        HttpRequestBase request = buildRequest(method, url, query, body, headers);
+        HttpClient client = HttpClientBuilder.create().build();
+        HttpResponse response = client.execute(request);
+        int status = response.getStatusLine().getStatusCode();
+        String str = response.getEntity() == null ? "" : IOUtils.toString(response.getEntity().getContent(), "UTF-8");
+        return parseJsonBody(str, status);
+    }
+
+    /**
+     * 파일을 내려받는다. 성공(2xx, JSON 아님)이면 {@code data}(byte[]) · {@code content_type} ·
+     * {@code filename} · {@code http_status} 를, 실패면 일반 JSON 오류 맵을 돌려준다.
+     */
+    public HashMap<String, Object> doDownload(String url, Map<String, Object> query) throws Exception {
+        requireAuthentication();
+        HttpRequestBase request = buildRequest("GET", url, query, null, null);
+        request.setHeader("Accept", "*/*");
+        HttpClient client = HttpClientBuilder.create().build();
+        HttpResponse response = client.execute(request);
+        int status = response.getStatusLine().getStatusCode();
+        byte[] bytes = response.getEntity() == null ? new byte[0] : IOUtils.toByteArray(response.getEntity().getContent());
+        Header ct = response.getFirstHeader("Content-Type");
+        String contentType = ct == null ? null : ct.getValue();
+        boolean json = contentType != null && contentType.toLowerCase().contains("json");
+        if (status >= 200 && status < 300 && !json) {
+            HashMap<String, Object> result = new HashMap<>();
+            Header cd = response.getFirstHeader("Content-Disposition");
+            result.put("http_status", status);
+            result.put("data", bytes);
+            result.put("content_type", contentType);
+            result.put("filename", cd == null ? null : parseFilename(cd.getValue()));
+            return result;
+        }
+        return parseJsonBody(new String(bytes, StandardCharsets.UTF_8), status);
+    }
+
+    private HttpRequestBase buildRequest(String method, String url, Map<String, Object> query,
+                                         Object body, Map<String, String> headers) throws Exception {
+        URIBuilder builder = new URIBuilder(this.baseUrl + url);
+        if (query != null) {
+            for (Map.Entry<String, Object> e : query.entrySet()) {
+                if (e.getValue() != null) builder.addParameter(e.getKey(), String.valueOf(e.getValue()));
+            }
+        }
+        URI uri = builder.build();
+        String upper = method.toUpperCase();
+        HttpRequestBase request;
+        if ("GET".equals(upper)) {
+            request = new HttpGet(uri);
+        } else if ("DELETE".equals(upper)) {
+            request = new HttpDelete(uri);
+        } else {
+            HttpEntityEnclosingRequestBase withBody;
+            if ("POST".equals(upper)) withBody = new HttpPost(uri);
+            else if ("PUT".equals(upper)) withBody = new HttpPut(uri);
+            else if ("PATCH".equals(upper)) withBody = new HttpPatch(uri);
+            else throw new IllegalArgumentException("지원하지 않는 HTTP 메서드입니다: " + method);
+            if (body != null) withBody.setEntity(new StringEntity(nullKeepingGson.toJson(body), "UTF-8"));
+            request = withBody;
+        }
+        setCommonHeaders(request);
+        setAuthHeader(request);
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                if (e.getValue() != null) request.setHeader(e.getKey(), e.getValue());
+            }
+        }
+        return request;
+    }
+
+    private HashMap<String, Object> parseJsonBody(String str, int status) throws Exception {
+        HashMap<String, Object> result;
+        if (str == null || str.trim().isEmpty()) {
+            result = new HashMap<>();
+        } else {
+            ObjectMapper mapper = new ObjectMapper();
+            String trimmed = str.trim();
+            if (trimmed.startsWith("[")) {
+                result = wrapArray(mapper.readValue(trimmed, new TypeReference<List<Object>>() {}));
+            } else {
+                result = mapper.readValue(trimmed, new TypeReference<HashMap<String, Object>>() {});
+                if (result == null) result = new HashMap<>();
+            }
+        }
+        result.put("http_status", status);
+        return result;
+    }
+
+    // 최상위 배열 응답을 data 로 감싼다
+    private static HashMap<String, Object> wrapArray(List<?> list) {
+        HashMap<String, Object> result = new HashMap<>();
+        result.put("data", list == null ? new ArrayList<Object>() : list);
+        return result;
+    }
+
+    private static String parseFilename(String disposition) {
+        String encoded = null;
+        String plain = null;
+        for (String part : disposition.split(";")) {
+            String p = part.trim();
+            String lower = p.toLowerCase();
+            if (lower.startsWith("filename*=")) {
+                String v = p.substring("filename*=".length()).trim();
+                int idx = v.indexOf("''");
+                if (idx >= 0) v = v.substring(idx + 2);
+                try {
+                    encoded = java.net.URLDecoder.decode(v.replace("+", "%2B"), "UTF-8");
+                } catch (Exception ignored) {
+                    encoded = v;
+                }
+            } else if (lower.startsWith("filename=")) {
+                String v = p.substring("filename=".length()).trim();
+                if (v.length() >= 2 && v.startsWith("\"") && v.endsWith("\"")) v = v.substring(1, v.length() - 1);
+                plain = v;
+            }
+        }
+        return encoded != null ? encoded : plain;
+    }
+
+    // ========================================
     // 기존 메서드 (하위 호환성 유지)
     // ========================================
 
@@ -352,10 +492,7 @@ public class BootpayObject {
         } catch (com.fasterxml.jackson.databind.exc.MismatchedInputException notObject) {
             // 서버가 배열을 직접 반환한 경우 (e.g. 일부 wallet 엔드포인트) — data 로 wrapping 하여 노출
             TypeReference<List<HashMap<String, Object>>> listType = new TypeReference<List<HashMap<String, Object>>>() {};
-            List<HashMap<String, Object>> list = mapper.readValue(str, listType);
-            if (list == null) list = new ArrayList<>();
-            result = new HashMap<>();
-            result.put("data", list);
+            result = wrapArray(mapper.readValue(str, listType));
         }
         if (result == null) {
             result = new HashMap<>();

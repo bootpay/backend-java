@@ -1,3 +1,25 @@
+### Unreleased
+
+#### 마켓플레이스(리셀러) API 34개 추가
+
+리셀러 본인 키로 만든 PG 클라이언트(`Bootpay.withClientKey(...)`)에 메서드를 붙였다. 응답은 다른 PG 메서드처럼 `HashMap<String, Object>`(`http_status` 포함)다.
+
+- 가맹점: `createSeller` · `listSellers` · `lookupSeller` · `updateSeller` · `lookupResellerMe` · `testDestroyProvider`
+- 프로젝트: `listSellerApps` · `lookupSellerApp` · `createSellerApp` · `retrySellerAppCommerce` · `lookupCommerceWebhook` · `updateCommerceWebhook`
+- 결제수단: `listSellerAppPaymentMethods` · `listPgs` · `updateSellerAppPaymentLock` · `updateSellerPaymentResources`(PATCH) · `lookupResellerBilling`
+- 키: `listSellerAppKeyChains` · `createSellerAppKeyChain` · `revokeSellerAppKeyChain` · `listKeyChainScopes` · `reissueSellerAppKeys`
+- 초대: `memberInvite`
+- 온보딩: `createOnboardingSession` · `listSellerOnboardings` · `submitSellerOnboarding`(Idempotency-Key 선택) · `updateSellerOnboarding` · `createSellerFileGrant` · `listAgreements` · `listOnboardingDocuments` · `downloadOnboardingDocument`
+- 웹훅 · 알림톡: `lookupResellerWebhook` · `updateResellerWebhook` · `linkAlimtalkChannel`
+
+규칙
+
+- GET · DELETE 는 본문을 싣지 않고 값은 쿼리로 보낸다. null 인 쿼리 값은 뺀다.
+- `Map` 으로 받는 본문은 넘긴 키만 보낸다 — 값이 null 인 키도 그대로 보낸다. 바꾸지 않을 키는 넣지 않는다.
+- `downloadOnboardingDocument` 는 성공하면 `data`(byte[]) · `content_type` · `filename` 을 돌려준다. 실패는 일반 오류 맵이다.
+- `testDestroyProvider` 의 본문 없는 200 응답은 `http_status` 만 담은 맵으로 돌려준다.
+- `BootpayObject` 에 범용 요청기 `doRequest`(메서드 · 쿼리 · 본문 · 추가 헤더) · `doDownload` 를 추가했다. 기존 `doGet` · `doPost` 등은 그대로다.
+
 ### 3.10.0
 
 - 동작 변경: 자동이체 빌링키 발급 `Subscribe.cashReceiptType` 기본값 `"소득공제"` 를 없앴다. 서버는 빌링키에 현금영수증 유형이 있으면 그 빌링키로 결제할 때마다 현금영수증을 발행해, 지정하지 않아도 매 결제 현금영수증이 나갔다. 계속 발행하려면 값을 넣는다 (Python 2.12.0 · Ruby 3.3.0 과 같은 정정).
