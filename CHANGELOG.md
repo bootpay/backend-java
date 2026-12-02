@@ -14,9 +14,10 @@
 
 규칙
 
-- GET · DELETE 는 본문을 싣지 않고 값은 쿼리로 보낸다. null 인 쿼리 값은 뺀다.
+- GET · DELETE 는 본문을 싣지 않고 값은 쿼리로 보낸다. null · 빈 문자열 · 빈 목록인 쿼리 값은 뺀다.
+- 경로에 들어가는 id 가 null · 빈 문자열 · 공백뿐이면 요청 전에 예외를 던진다.
 - `Map` 으로 받는 본문은 넘긴 키만 보낸다 — 값이 null 인 키도 그대로 보낸다. 바꾸지 않을 키는 넣지 않는다.
-- `downloadOnboardingDocument` 는 성공하면 `data`(byte[]) · `content_type` · `filename` 을 돌려준다. 실패는 일반 오류 맵이다.
+- `downloadOnboardingDocument` 는 성공하면 `data`(byte[]) · `content_type` · `filename` 을 돌려준다. 실패는 일반 오류 맵이다 — 2xx 라도 JSON 이면 오류로 보고, `error_code` 가 없으면 -100 을 넣는다. `filename` 은 따옴표 안의 `;` 와 `filename*=UTF-8'ko'%ED%95%9C...` 처럼 언어 태그가 붙은 형식도 읽는다.
 - `testDestroyProvider` 의 본문 없는 200 응답은 `http_status` 만 담은 맵으로 돌려준다.
 - `BootpayObject` 에 범용 요청기 `doRequest`(메서드 · 쿼리 · 본문 · 추가 헤더) · `doDownload` 를 추가했다. 기존 `doGet` · `doPost` 등은 그대로다.
 

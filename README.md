@@ -1069,7 +1069,7 @@ PG 신청서를 다시 보내도 한 번만 접수되게 하려면 `Idempotency-
 HashMap<String, Object> item = bootpay.submitSellerOnboarding(providerId, application, "order-2026-001");
 
 HashMap<String, Object> file = bootpay.downloadOnboardingDocument(providerId, onboardingId, "business_license");
-if (file.get("data") instanceof byte[]) {   // JSON 이 오면(2xx 포함) 오류 맵이다
+if (file.get("data") instanceof byte[]) {   // JSON 이 오면(2xx 포함) error_code 가 담긴 오류 맵이다
     byte[] bytes = (byte[]) file.get("data");
     String filename = (String) file.get("filename");      // license.pdf
     String contentType = (String) file.get("content_type"); // application/pdf

@@ -300,6 +300,7 @@ public class BootpayObject {
     /**
      * 파일을 내려받는다. 성공(2xx, JSON 아님)이면 {@code data}(byte[]) · {@code content_type} ·
      * {@code filename} · {@code http_status} 를, 실패면 일반 JSON 오류 맵을 돌려준다.
+     * 2xx 라도 JSON 이면 오류로 본다. 오류 맵에 {@code error_code} 가 없으면 -100 을 넣는다.
      */
     public HashMap<String, Object> doDownload(String url, Map<String, Object> query) throws Exception {
         requireAuthentication();
@@ -321,7 +322,20 @@ public class BootpayObject {
             result.put("filename", cd == null ? null : parseFilename(cd.getValue()));
             return result;
         }
-        return parseJsonBody(new String(bytes, StandardCharsets.UTF_8), status);
+        String text = new String(bytes, StandardCharsets.UTF_8);
+        HashMap<String, Object> error;
+        try {
+            error = parseJsonBody(text, status);
+        } catch (Exception e) {
+            error = new HashMap<>();
+            error.put("message", text);
+            error.put("http_status", status);
+        }
+        if (!error.containsKey("error_code")) {
+            error.put("error_code", -100);
+            if (!error.containsKey("message")) error.put("message", text);
+        }
+        return error;
     }
 
     private HttpRequestBase buildRequest(String method, String url, Map<String, Object> query,
@@ -383,28 +397,73 @@ public class BootpayObject {
         return result;
     }
 
-    private static String parseFilename(String disposition) {
+    // RFC 6266 · 5987 — 따옴표 문자열과 charset'lang'값 형식을 읽는다 (filename* 우선)
+    static String parseFilename(String disposition) {
+        if (disposition == null) return null;
         String encoded = null;
         String plain = null;
-        for (String part : disposition.split(";")) {
-            String p = part.trim();
-            String lower = p.toLowerCase();
-            if (lower.startsWith("filename*=")) {
-                String v = p.substring("filename*=".length()).trim();
-                int idx = v.indexOf("''");
-                if (idx >= 0) v = v.substring(idx + 2);
-                try {
-                    encoded = java.net.URLDecoder.decode(v.replace("+", "%2B"), "UTF-8");
-                } catch (Exception ignored) {
-                    encoded = v;
-                }
-            } else if (lower.startsWith("filename=")) {
-                String v = p.substring("filename=".length()).trim();
-                if (v.length() >= 2 && v.startsWith("\"") && v.endsWith("\"")) v = v.substring(1, v.length() - 1);
-                plain = v;
+        int n = disposition.length();
+        int pos = 0;
+        while (pos < n) {
+            int eq = pos;
+            while (eq < n && disposition.charAt(eq) != '=' && disposition.charAt(eq) != ';') eq++;
+            if (eq >= n || disposition.charAt(eq) == ';') {
+                pos = eq + 1;
+                continue;
             }
+            String name = disposition.substring(pos, eq).trim().toLowerCase();
+            int i = eq + 1;
+            while (i < n && (disposition.charAt(i) == ' ' || disposition.charAt(i) == '\t')) i++;
+            StringBuilder value = new StringBuilder();
+            if (i < n && disposition.charAt(i) == '"') {
+                i++;
+                while (i < n && disposition.charAt(i) != '"') {
+                    char c = disposition.charAt(i);
+                    if (c == '\\' && i + 1 < n) c = disposition.charAt(++i);
+                    value.append(c);
+                    i++;
+                }
+                while (i < n && disposition.charAt(i) != ';') i++;
+            } else {
+                int start = i;
+                while (i < n && disposition.charAt(i) != ';') i++;
+                value.append(disposition.substring(start, i).trim());
+            }
+            if ("filename*".equals(name)) {
+                String decoded = decodeExtValue(value.toString());
+                if (decoded != null) encoded = decoded;
+            } else if ("filename".equals(name)) {
+                plain = value.toString();
+            }
+            pos = i + 1;
         }
         return encoded != null ? encoded : plain;
+    }
+
+    // charset'lang'%XX 형식을 푼다. 형식이 틀리면 null
+    private static String decodeExtValue(String value) {
+        int first = value.indexOf('\'');
+        int second = first < 0 ? -1 : value.indexOf('\'', first + 1);
+        if (second < 0) return null;
+        String charset = value.substring(0, first).trim();
+        String raw = value.substring(second + 1);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '%' && i + 2 < raw.length()
+                    && Character.digit(raw.charAt(i + 1), 16) >= 0 && Character.digit(raw.charAt(i + 2), 16) >= 0) {
+                out.write((Character.digit(raw.charAt(i + 1), 16) << 4) | Character.digit(raw.charAt(i + 2), 16));
+                i += 2;
+            } else {
+                byte[] b = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
+                out.write(b, 0, b.length);
+            }
+        }
+        try {
+            return new String(out.toByteArray(), java.nio.charset.Charset.forName(charset.isEmpty() ? "UTF-8" : charset));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ========================================

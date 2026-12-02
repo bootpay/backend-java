@@ -18,12 +18,12 @@ import java.util.Map;
 public class ResellerService {
 
     private static String seg(String value, String name) throws Exception {
-        if (value == null || value.isEmpty()) throw new Exception(name + " 값이 비어있습니다.");
+        if (value == null || value.trim().isEmpty()) throw new Exception(name + " 값이 비어있습니다.");
         return URLEncoder.encode(value, "UTF-8").replace("+", "%20");
     }
 
     private static void require(String value, String name) throws Exception {
-        if (value == null || value.isEmpty()) throw new Exception(name + " 값이 비어있습니다.");
+        if (value == null || value.trim().isEmpty()) throw new Exception(name + " 값이 비어있습니다.");
     }
 
     private static Map<String, Object> body(Map<String, Object> params) {

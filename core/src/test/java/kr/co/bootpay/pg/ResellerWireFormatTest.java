@@ -189,6 +189,16 @@ class ResellerWireFormatTest {
     // ── 프로젝트 ──
 
     @Test
+    void pathIds_blankIsRejected() throws Exception {
+        lastRawPath = null;
+        assertThrows(Exception.class, () -> bootpay.lookupSeller(" "));
+        assertThrows(Exception.class, () -> bootpay.lookupSeller("\t\n"));
+        assertThrows(Exception.class, () -> bootpay.lookupSellerApp(""));
+        assertThrows(Exception.class, () -> bootpay.downloadOnboardingDocument("p1", "ob1", "  "));
+        assertNull(lastRawPath, "공백 id 면 요청을 보내지 않아야 합니다");
+    }
+
+    @Test
     void listSellerApps() throws Exception {
         bootpay.listSellerApps("p1");
         assertRequest("GET", "reseller/seller/app", "provider_id=p1");
@@ -440,6 +450,48 @@ class ResellerWireFormatTest {
         assertFalse(res.get("data") instanceof byte[], "JSON 응답은 파일 바이트로 돌려주지 않아야 합니다");
         assertFalse(res.containsKey("content_type"));
         assertEquals("UNEXPECTED", res.get("error_code"));
+    }
+
+    @Test
+    void downloadOnboardingDocument_json2xxWithoutErrorCodeGetsFallback() throws Exception {
+        respStatus = 200;
+        respBody = "{\"message\":\"파일 아님\"}".getBytes(StandardCharsets.UTF_8);
+        HashMap<String, Object> res = bootpay.downloadOnboardingDocument("p1", "ob1", "business_license");
+        assertFalse(res.containsKey("data"));
+        assertEquals(-100, res.get("error_code"));
+        assertEquals("파일 아님", res.get("message"));
+        assertEquals(200, res.get("http_status"));
+    }
+
+    @Test
+    void downloadOnboardingDocument_unparsableErrorGetsFallback() throws Exception {
+        respStatus = 502;
+        respContentType = "text/html";
+        respBody = "<html>bad gateway</html>".getBytes(StandardCharsets.UTF_8);
+        HashMap<String, Object> res = bootpay.downloadOnboardingDocument("p1", "ob1", "business_license");
+        assertEquals(-100, res.get("error_code"));
+        assertEquals("<html>bad gateway</html>", res.get("message"));
+        assertEquals(502, res.get("http_status"));
+    }
+
+    private static Object downloadFilename(String disposition) throws Exception {
+        respContentType = "application/pdf";
+        respBody = new byte[]{1};
+        respHeaders.put("Content-Disposition", disposition);
+        return bootpay.downloadOnboardingDocument("p1", "ob1", "business_license").get("filename");
+    }
+
+    @Test
+    void downloadOnboardingDocument_filenameParsing() throws Exception {
+        assertEquals("a;b.pdf", downloadFilename("attachment; filename=\"a;b.pdf\""));
+        assertEquals("say \"hi\".pdf", downloadFilename("attachment; filename=\"say \\\"hi\\\".pdf\""));
+        assertEquals("plain.pdf", downloadFilename("attachment; filename=plain.pdf"));
+        assertEquals("한글.pdf", downloadFilename("attachment; filename*=UTF-8'ko'%ED%95%9C%EA%B8%80.pdf"));
+        assertEquals("한글 a+b.pdf", downloadFilename("attachment; filename*=UTF-8''%ED%95%9C%EA%B8%80%20a+b.pdf"));
+        assertEquals("한글.pdf", downloadFilename("attachment; filename=\"fallback;x.pdf\"; filename*=utf-8''%ED%95%9C%EA%B8%80.pdf"));
+        assertEquals("caf\u00e9.pdf", downloadFilename("attachment; filename*=ISO-8859-1'en'caf%E9.pdf"));
+        assertEquals("fallback.pdf", downloadFilename("attachment; filename*=broken; filename=\"fallback.pdf\""));
+        assertNull(downloadFilename("inline"));
     }
 
     // ── 리셀러 웹훅 ──
